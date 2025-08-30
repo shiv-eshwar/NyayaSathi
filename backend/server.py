@@ -744,18 +744,26 @@ async def advanced_search(search_params: SearchParams):
         cursor = db.legal_documents.find(filter_query).limit(search_params.limit)
         documents = await cursor.to_list(length=None)
         
+        # Convert documents to proper format (remove MongoDB ObjectId)
+        clean_documents = []
+        for doc in documents:
+            # Remove MongoDB _id field and convert to LegalDocument format
+            if '_id' in doc:
+                del doc['_id']
+            clean_documents.append(doc)
+        
         # If there's a query, calculate relevance scores
         if search_params.query:
             scored_documents = []
-            for doc in documents:
+            for doc in clean_documents:
                 score = calculate_relevance_score(search_params.query, doc)
                 scored_documents.append({**doc, "relevance_score": score})
             
             # Sort by relevance
             scored_documents.sort(key=lambda x: x["relevance_score"], reverse=True)
-            documents = scored_documents
+            clean_documents = scored_documents
         
-        return {"results": documents, "total": len(documents)}
+        return {"results": clean_documents, "total": len(clean_documents)}
         
     except Exception as e:
         logging.error(f"Error in advanced search: {e}")
